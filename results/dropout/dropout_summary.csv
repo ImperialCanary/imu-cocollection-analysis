@@ -1,0 +1,6 @@
+sensor,mean_dropout_pct,std_dropout_pct,min_dropout_pct,max_dropout_pct,longest_dropout_ms,n_trials
+LT,1.6854,0.6392,1.166,2.6494,25.0,5
+RT,2.2356,1.1565,1.3232,3.6877,75.0,5
+LS,2.8477,1.2947,1.559,4.7123,50.0,5
+RS,2.554,1.2868,1.5562,4.5014,45.0,5
+PL,0.0,0.0,0.0,0.0,0.0,5
