@@ -1,34 +1,42 @@
-# IMU co-collection analysis: new (wireless) vs old sensor system
+# IMU co-collection analysis: new sensor system vs old reference
 
-Five trials were recorded on both systems at the same time and resampled to a shared 200 Hz timeline: kettlebell, stairs, step-over, walking 1.0, and running 2.5.
+On two separate days, the new IMU system was recorded at the same time as the old reference system. Both were resampled to a shared 200 Hz timeline.
 
-* `*_new` columns: the new system. The thigh and shank IMUs (**LT, RT, LS, RS**) are wireless. The pelvis IMU (**PL**) is wired.
-* `*_old` columns: the reference system.
+| Setup | New-system IMUs | Tasks |
+|---|---|---|
+| **Wired** | all wired | 19: stairs, slow/fast/backward/incline/decline walk, level/hill cart, step over, knee/stoop squat, shovel, sit-to-stand, push L/R, cutting, lateral jumps, sprint, run 3.0 |
+| **Wireless** | thigh and shank (**LT, RT, LS, RS**) wireless, pelvis (**PL**) wired | 5: kettlebell, stairs, step over, walking 1.0, running 2.5 |
 
-This README answers two questions:
+This README answers three questions:
 
-1. **Fidelity.** How closely does the new system match the old one, both in raw sensor channels and in the downstream knee-load model?
-2. **Dropout.** How often do the wireless IMUs drop frames?
+1. **Fidelity.** How closely does the new system match the old one, both in raw channels and in the downstream knee-load model?
+2. **Wired vs wireless.** Does going wireless change that agreement?
+3. **Dropout.** How often do the wireless IMUs drop frames?
 
 ---
 
 ## TL;DR
 
-| | Result |
-|---|---|
-| **Model output** (knee JRF shear estimate) | R² **0.987–0.999** across all 5 trials. The new sensors are interchangeable for the model. |
-| **Raw sensor channels** | Mean R² **0.905–0.981** per trial. Gyro agrees better than accel (≈0.97–0.99 vs ≈0.91–0.93). |
-| **Hardest trial** | `running_2_5`: raw R² 0.905, model R² 0.987. Accel channels drop to R² ≈0.74–0.80 at high-impact peaks. |
-| **Wireless dropout** | **1.7–2.8 %** of frames per sensor (mean across trials). The longest gap is **75 ms** (15 frames). The wired pelvis IMU shows 0 %. |
-| **Dropout vs fidelity** | Not linked. Kettlebell has the highest dropout *and* the best R². Running has low dropout and the worst R². |
+| | Wired | Wireless |
+|---|---|---|
+| **Model output R²** (knee JRF shear estimate) | **0.987–0.9998** | **0.987–0.999** |
+| **Raw sensors, mean R² per trial** | 0.907–0.981 | 0.905–0.981 |
+| **Mean R² over all 30 channels** | 0.954 | 0.951 |
+| **Hardest tasks** | run 3.0, sprint, lateral jumps | running 2.5 |
+| **Dropped frames** (wireless IMUs) | none | **1.7–2.8 %** per sensor, longest gap 75 ms |
+
+* **The model doesn't care which system it gets.** Model-output R² stays at or above 0.987 on every task in both setups.
+* **Wireless agreement matches wired.** Mean channel R² is 0.951 vs 0.954. On the two tasks both days share, wireless trails wired slightly on raw R² but matches on model R² (table below).
+* **Weak spots are the same in both setups.** Accelerometers agree less than gyros, especially at the **right shank** and during high-impact tasks (running, sprinting, jumping). Because this shows up on both days, the cause is most likely mounting or impact, not the wireless link.
+* **Dropout is small and short.** It doesn't track agreement either: kettlebell has the most dropout and still the best R².
 
 ---
 
 ## 1. Wireless IMU dropout
 
-**Definition.** A frame counts as dropped when all six channels of a sensor (acc x/y/z and gyro x/y/z) equal the previous frame exactly. The rate is dropped frames divided by (frames − 1), computed per sensor per trial on the `_new` columns.
+**Definition.** A frame counts as dropped when all six channels of a sensor (acc x/y/z and gyro x/y/z) equal the previous frame exactly. The rate is dropped frames divided by (frames − 1), computed per sensor per trial on the new-system (`_new`) columns of the wireless-day data.
 
-![Dropout by sensor](results/dropout/dropout_rate_by_sensor.png)
+![Dropout by sensor](results/wireless/dropout/dropout_rate_by_sensor.png)
 
 | Sensor | Mean dropout | SD | Min–max across trials | Longest gap |
 |---|---|---|---|---|
@@ -38,77 +46,97 @@ This README answers two questions:
 | RS (right shank) | 2.55 % | 1.29 | 1.56–4.50 % | 45 ms |
 | PL (pelvis, wired; control) | 0.00 % | 0.00 | 0 % | none |
 
-![Dropout by trial](results/dropout/dropout_rate_by_trial.png)
+![Dropout by trial](results/wireless/dropout/dropout_rate_by_trial.png)
 
-**Observations**
 * Shank sensors drop more than thigh sensors, and left thigh is the most reliable.
 * Kettlebell and step-over have about 2× the dropout of walking, running, and stairs.
-* Dropouts are short. Most are 1–2 frames, and none exceeds 75 ms.
-* The `_old` columns also contain repeated frames (≈1.5–7 %, pelvis included), so that system was probably upsampled with sample-and-hold. Those repeats are not radio dropouts and are not counted here.
+* The old-system (`_old`) columns also repeat frames 1.5–7 % of the time, pelvis included. That points to sample-and-hold upsampling in the reference system, not radio loss, so those repeats are not counted.
 
-Full tables: [`results/dropout/dropout_by_trial.csv`](results/dropout/dropout_by_trial.csv) and [`results/dropout/dropout_summary.csv`](results/dropout/dropout_summary.csv).
+Tables: [`dropout_by_trial.csv`](results/wireless/dropout/dropout_by_trial.csv) and [`dropout_summary.csv`](results/wireless/dropout/dropout_summary.csv).
 
 ---
 
-## 2. Signal fidelity (new vs old)
+## 2. Wired vs wireless agreement
 
-### Per trial
+![Channel R2 wired vs wireless](results/channel_r2_wired_vs_wireless.png)
 
-![R2 by trial](results/fidelity/r2_by_trial.png)
+The two days used different tasks, and the wired day includes harder ones such as sprinting, cutting, and jumps. Compare the *pattern* across channels, not the exact values. Both days show the same ranking: gyro z and y channels on top, right-shank accelerometer at the bottom.
 
-The model output agrees better than the raw channels. The model low-passes its output (4th-order Butterworth, 6 Hz), which removes most of the high-frequency mismatch.
+**Tasks recorded on both days:**
 
-| Trial | Raw-sensor mean R² | Model R² | Model RMSE |
-|---|---|---|---|
-| kettlebell | 0.981 | 0.9994 | 0.0088 |
-| stairs | 0.961 | 0.9977 | 0.0138 |
-| step_over | 0.955 | 0.9983 | 0.0093 |
-| walking_1_0 | 0.954 | 0.9969 | 0.0070 |
-| running_2_5 | 0.905 | 0.9866 | 0.0381 |
+| Task | Raw R² wired | Raw R² wireless | Model R² wired | Model R² wireless |
+|---|---|---|---|---|
+| stairs | 0.981 | 0.961 | 0.9981 | 0.9977 |
+| step_over | 0.970 | 0.955 | 0.9976 | 0.9983 |
 
-### Per channel
+**Mean channel R² by location and modality:**
 
-![Sensor R2 heatmap](results/fidelity/sensor_r2_heatmap.png)
+| Location | Acc (wired) | Acc (wireless) | Gyro (wired) | Gyro (wireless) |
+|---|---|---|---|---|
+| left thigh | 0.939 | 0.934 | 0.983 | 0.986 |
+| right thigh | 0.932 | 0.927 | 0.984 | 0.982 |
+| left shank | 0.944 | 0.925 | 0.988 | 0.980 |
+| right shank | **0.878** | 0.908 | 0.969 | 0.972 |
+| pelvis | 0.942 | 0.932 | 0.980 | 0.967 |
 
-Mean channel R² by location and modality ([csv](results/fidelity/sensor_r2_by_location_modality.csv)):
+Data: [`channel_r2_wired_vs_wireless.csv`](results/channel_r2_wired_vs_wireless.csv).
 
-| Location | Accel | Gyro |
-|---|---|---|
-| left thigh | 0.934 | 0.986 |
-| right thigh | 0.927 | 0.982 |
-| left shank | 0.925 | 0.980 |
-| right shank | 0.908 | 0.972 |
-| pelvis | 0.932 | 0.967 |
+---
 
-* **Best channel:** `left_shank_gyro_z` (sagittal-plane shank rotation), mean R² 0.995.
-* **Worst channel:** `right_shank_acc_z`, mean R² 0.885.
-* The weakest cells are thigh and pelvis accelerometers during running (R² ≈0.74–0.80). The traces still overlap, but impact spikes differ in amplitude (see the example below).
+## 3. Wired co-collection: fidelity (19 tasks)
 
-### Example traces
+![Wired R2 by trial](results/wired/fidelity/r2_by_trial.png)
 
-Original plots from the analysis, sorted by best, median, and worst:
+![Wired heatmap](results/wired/fidelity/sensor_r2_heatmap.png)
+
+* **Best channel:** `left_shank_gyro_z`, mean R² 0.997.
+* **Worst channel:** `right_shank_acc_z`, mean R² 0.832.
+* **Lowest single cell:** `right_thigh_acc_z` during run 3.0, R² 0.64.
+* **Tasks by agreement:** steady gait and slow tasks (stairs, walking, carts, squats) reach raw R² ≥ 0.96. Ballistic tasks (run, sprint, lateral jumps, pushes) fall to 0.91–0.94.
+* **Model output:** R² ≥ 0.987 on every task.
+
+**Example traces** (original plots):
 
 | | Best trial | Median trial | Worst trial |
 |---|---|---|---|
-| **Model output** | [kettlebell](results/fidelity/examples/model_output/model_best_cocollection_synced_wireless_kettlebell.png) | [stairs](results/fidelity/examples/model_output/model_median_cocollection_synced_wireless_stairs.png) | [running_2_5](results/fidelity/examples/model_output/model_worst_cocollection_synced_wireless_running_2_5.png) |
-| **Best channel** (L shank gyro z) | [kettlebell](results/fidelity/examples/sensor_to_sensor/s2s_best_channel_best_trial__left_shank_gyro_z__cocollection_synced_wireless_kettlebell.png) | [step_over](results/fidelity/examples/sensor_to_sensor/s2s_best_channel_median_trial__left_shank_gyro_z__cocollection_synced_wireless_step_over.png) | [stairs](results/fidelity/examples/sensor_to_sensor/s2s_best_channel_worst_trial__left_shank_gyro_z__cocollection_synced_wireless_stairs.png) |
-| **Median channel** (R shank gyro y) | [kettlebell](results/fidelity/examples/sensor_to_sensor/s2s_median_channel_best_trial__right_shank_gyro_y__cocollection_synced_wireless_kettlebell.png) | [walking_1_0](results/fidelity/examples/sensor_to_sensor/s2s_median_channel_median_trial__right_shank_gyro_y__cocollection_synced_wireless_walking_1_0.png) | [running_2_5](results/fidelity/examples/sensor_to_sensor/s2s_median_channel_worst_trial__right_shank_gyro_y__cocollection_synced_wireless_running_2_5.png) |
-| **Worst channel** (R shank acc z) | [kettlebell](results/fidelity/examples/sensor_to_sensor/s2s_worst_channel_best_trial__right_shank_acc_z__cocollection_synced_wireless_kettlebell.png) | [step_over](results/fidelity/examples/sensor_to_sensor/s2s_worst_channel_median_trial__right_shank_acc_z__cocollection_synced_wireless_step_over.png) | [running_2_5](results/fidelity/examples/sensor_to_sensor/s2s_worst_channel_worst_trial__right_shank_acc_z__cocollection_synced_wireless_running_2_5.png) |
+| **Model output** | [knee_squat](results/wired/fidelity/examples/model_output/model_best_cocollection_synced_knee_squat.png) | [step_over](results/wired/fidelity/examples/model_output/model_median_cocollection_synced_step_over.png) | [run_3_0](results/wired/fidelity/examples/model_output/model_worst_cocollection_synced_run_3_0.png) |
+| **Best channel** (L shank gyro z) | [shovel](results/wired/fidelity/examples/sensor_to_sensor/s2s_best_channel_best_trial__left_shank_gyro_z__cocollection_synced_shovel.png) | [sit_to_stand](results/wired/fidelity/examples/sensor_to_sensor/s2s_best_channel_median_trial__left_shank_gyro_z__cocollection_synced_sit_to_stand.png) | [lateral_jumps](results/wired/fidelity/examples/sensor_to_sensor/s2s_best_channel_worst_trial__left_shank_gyro_z__cocollection_synced_lateral_jumps.png) |
+| **Median channel** (pelvis acc z) | [stoop_squat](results/wired/fidelity/examples/sensor_to_sensor/s2s_median_channel_best_trial__pelvis_acc_z__cocollection_synced_stoop_squat.png) | [slow_walk_1_0](results/wired/fidelity/examples/sensor_to_sensor/s2s_median_channel_median_trial__pelvis_acc_z__cocollection_synced_slow_walk_1_0.png) | [sprint](results/wired/fidelity/examples/sensor_to_sensor/s2s_median_channel_worst_trial__pelvis_acc_z__cocollection_synced_sprint.png) |
+| **Worst channel** (R shank acc z) | [slow_walk_1_0](results/wired/fidelity/examples/sensor_to_sensor/s2s_worst_channel_best_trial__right_shank_acc_z__cocollection_synced_slow_walk_1_0.png) | [level_cart](results/wired/fidelity/examples/sensor_to_sensor/s2s_worst_channel_median_trial__right_shank_acc_z__cocollection_synced_level_cart.png) | [hill_cart](results/wired/fidelity/examples/sensor_to_sensor/s2s_worst_channel_worst_trial__right_shank_acc_z__cocollection_synced_hill_cart.png) |
 
-The model output for the median trial (stairs):
+---
 
-![Model median](results/fidelity/examples/model_output/model_median_cocollection_synced_wireless_stairs.png)
+## 4. Wireless co-collection: fidelity (5 tasks)
+
+![Wireless R2 by trial](results/wireless/fidelity/r2_by_trial.png)
+
+![Wireless heatmap](results/wireless/fidelity/sensor_r2_heatmap.png)
+
+* **Best channel:** `left_shank_gyro_z`, mean R² 0.995.
+* **Worst channel:** `right_shank_acc_z`, mean R² 0.885.
+* **Running 2.5:** thigh and pelvis accelerometers drop to R² ≈0.74–0.80 at impact peaks.
+* **Model output:** R² ≥ 0.987 on every task.
+
+**Example traces** (original plots):
+
+| | Best trial | Median trial | Worst trial |
+|---|---|---|---|
+| **Model output** | [kettlebell](results/wireless/fidelity/examples/model_output/model_best_cocollection_synced_wireless_kettlebell.png) | [stairs](results/wireless/fidelity/examples/model_output/model_median_cocollection_synced_wireless_stairs.png) | [running_2_5](results/wireless/fidelity/examples/model_output/model_worst_cocollection_synced_wireless_running_2_5.png) |
+| **Best channel** (L shank gyro z) | [kettlebell](results/wireless/fidelity/examples/sensor_to_sensor/s2s_best_channel_best_trial__left_shank_gyro_z__cocollection_synced_wireless_kettlebell.png) | [step_over](results/wireless/fidelity/examples/sensor_to_sensor/s2s_best_channel_median_trial__left_shank_gyro_z__cocollection_synced_wireless_step_over.png) | [stairs](results/wireless/fidelity/examples/sensor_to_sensor/s2s_best_channel_worst_trial__left_shank_gyro_z__cocollection_synced_wireless_stairs.png) |
+| **Median channel** (R shank gyro y) | [kettlebell](results/wireless/fidelity/examples/sensor_to_sensor/s2s_median_channel_best_trial__right_shank_gyro_y__cocollection_synced_wireless_kettlebell.png) | [walking_1_0](results/wireless/fidelity/examples/sensor_to_sensor/s2s_median_channel_median_trial__right_shank_gyro_y__cocollection_synced_wireless_walking_1_0.png) | [running_2_5](results/wireless/fidelity/examples/sensor_to_sensor/s2s_median_channel_worst_trial__right_shank_gyro_y__cocollection_synced_wireless_running_2_5.png) |
+| **Worst channel** (R shank acc z) | [kettlebell](results/wireless/fidelity/examples/sensor_to_sensor/s2s_worst_channel_best_trial__right_shank_acc_z__cocollection_synced_wireless_kettlebell.png) | [step_over](results/wireless/fidelity/examples/sensor_to_sensor/s2s_worst_channel_median_trial__right_shank_acc_z__cocollection_synced_wireless_step_over.png) | [running_2_5](results/wireless/fidelity/examples/sensor_to_sensor/s2s_worst_channel_worst_trial__right_shank_acc_z__cocollection_synced_wireless_running_2_5.png) |
 
 ---
 
 ## Repo layout
 
 ```
-scripts/make_report.py          computes dropout and builds every summary figure
-results/dropout/                dropout tables and figures
-results/fidelity/               R² tables (original + summary) and figures
-results/fidelity/examples/      original trace plots (model_output/, sensor_to_sensor/)
-data/                           raw synced CSVs (not committed, see below)
+scripts/make_report.py              computes dropout and builds every summary figure and table
+results/channel_r2_wired_vs_wireless.*
+results/wired/fidelity/             R² tables, summary figures, examples/ (original trace plots)
+results/wireless/fidelity/          same, for the wireless day
+results/wireless/dropout/           dropout tables and figures
+data/                               raw synced CSVs (not committed)
 ```
 
 ## Reproduce
@@ -117,8 +145,10 @@ data/                           raw synced CSVs (not committed, see below)
 python -m venv .venv
 .venv/Scripts/activate        # or: source .venv/bin/activate
 pip install -r requirements.txt
-# put cocollection_synced_wireless_*.csv into data/
+# put the wireless-day cocollection_synced_wireless_*.csv files into data/
 python scripts/make_report.py
 ```
 
-Raw data is excluded from version control through `.gitignore` (about 55 MB, 5 CSVs, 79 columns each: `time`, then `{PL,LT,RT,LS,RS}_{acc,gyro}_{x,y,z}_{new,old}`, then the old system's insole channels `{left,right}_foot_*_old`).
+The R² tables under `results/*/fidelity/*.csv` (other than `sensor_r2_by_location_modality.csv`) and the trace plots in `examples/` come from the original analysis and are inputs to the script. Dropout is computed only for the wireless day, because only its raw data is in this repo.
+
+**Raw data columns** (wireless day, 79 in total): `time`, then `{PL,LT,RT,LS,RS}_{acc,gyro}_{x,y,z}_{new,old}`, then the old system's insole channels `{left,right}_foot_*_old`.
